@@ -1,0 +1,124 @@
+﻿@model List<HaberPortali.Models.Entities.News>
+@{
+    ViewData["Title"] = "Haber Yönetimi";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-1"></i> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-file-earmark-richtext me-2 text-primary"></i>Tüm Haberler</h6>
+            <small class="text-muted">Durum butonuna tıklayarak AJAX ile sayfa yenilenmeden yayın durumunu değiştirebilirsiniz.</small>
+        </div>
+        <a href="/News/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Haber Ekle</a>
+    </div>
+    <div class="card-body">
+        @if (Model.Count == 0)
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-newspaper fs-1 d-block mb-2"></i>
+                <p>Henüz hiç haber eklenmemiş.</p>
+                <a href="/News/Create" class="btn btn-primary btn-sm">İlk Haberi Ekle</a>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 80px;">Görsel</th>
+                            <th>Başlık</th>
+                            <th>Kategori</th>
+                            <th>Editör</th>
+                            <th>Tarih</th>
+                            <th>Durum (AJAX)</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="kapak" class="rounded object-fit-cover" style="width: 65px; height: 45px;" />
+                                    }
+                                    else
+                                    {
+                                        <div class="bg-light text-muted rounded d-flex align-items-center justify-content-center small" style="width: 65px; height: 45px;">
+                                            Yok
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@item.Title</div>
+                                    <small class="text-muted">@(item.Summary.Length > 60 ? item.Summary.Substring(0, 60) + "..." : item.Summary)</small>
+                                </td>
+                                <td><span class="badge bg-info text-dark">@item.Category?.Name</span></td>
+                                <td class="small">@item.User?.FullName</td>
+                                <td class="small text-muted">@item.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    <button type="button"
+                                            class="btn btn-sm toggle-publish-btn @(item.IsPublished ? "btn-success" : "btn-warning text-dark")"
+                                            data-id="@item.Id">
+                                        @(item.IsPublished ? "Yayında" : "Taslak")
+                                    </button>
+                                </td>
+                                <td class="text-end">
+                                    <a href="/News/Edit/@item.Id" class="btn btn-sm btn-outline-warning me-1">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="/News/Delete/@item.Id" class="btn btn-sm btn-outline-danger"
+                                       onclick="return confirm('Bu haberi silmek istediğinize emin misiniz?');">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            $(".toggle-publish-btn").click(function () {
+                var btn = $(this);
+                var newsId = btn.data("id");
+
+                $.ajax({
+                    url: "/News/TogglePublish",
+                    type: "POST",
+                    data: { id: newsId },
+                    success: function (response) {
+                        if (response.success) {
+                            if (response.isPublished) {
+                                btn.removeClass("btn-warning text-dark").addClass("btn-success").text("Yayında");
+                            } else {
+                                btn.removeClass("btn-success").addClass("btn-warning text-dark").text("Taslak");
+                            }
+                        } else {
+                            alert(response.message);
+                        }
+                    },
+                    error: function () {
+                        alert("Sunucu ile iletişim kurulurken hata oluştu.");
+                    }
+                });
+            });
+        });
+    </script>
+}

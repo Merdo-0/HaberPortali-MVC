@@ -1,0 +1,59 @@
+﻿@model HaberPortali.Models.ViewModels.NewsViewModel
+@{
+    ViewData["Title"] = "Yeni Haber Ekle";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="card border-0 shadow-sm" style="max-width: 800px;">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-plus-circle me-2 text-primary"></i>Yeni Haber Oluştur</h6>
+    </div>
+    <div class="card-body">
+        <form asp-action="Create" method="post" enctype="multipart/form-data">
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">Haber Başlığı</label>
+                    <input asp-for="Title" class="form-control" placeholder="Haber başlığını giriniz..." />
+                    <span asp-validation-for="Title" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Kategori</label>
+                    <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                        <option value="">-- Kategori Seçiniz --</option>
+                    </select>
+                    <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Kısa Özet (Spot)</label>
+                    <textarea asp-for="Summary" class="form-control" rows="2" placeholder="Haber listesinde görünecek kısa özet..."></textarea>
+                    <span asp-validation-for="Summary" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Haber İçeriği</label>
+                    <textarea asp-for="Content" class="form-control" rows="6" placeholder="Haberin tam metnini buraya yazınız..."></textarea>
+                    <span asp-validation-for="Content" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">Kapak Görseli</label>
+                    <input asp-for="ImageFile" type="file" accept="image/*" class="form-control" />
+                </div>
+
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check form-switch mb-2">
+                        <input asp-for="IsPublished" class="form-check-input" type="checkbox" checked />
+                        <label class="form-check-label fw-semibold" asp-for="IsPublished">Hemen Yayınla</label>
+                    </div>
+                </div>
+
+                <div class="col-12 pt-3 border-top d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-save me-1"></i>Haberi Kaydet</button>
+                    <a href="/News/Index" class="btn btn-light border">İptal</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,33 @@
+﻿@model HaberPortali.Models.Entities.Category
+@{
+    ViewData["Title"] = "Kategori Düzenle";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="card border-0 shadow-sm" style="max-width: 600px;">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold">Kategoriyi Güncelle</h6>
+    </div>
+    <div class="card-body">
+        <form asp-action="Edit" method="post">
+            <input type="hidden" asp-for="Id" />
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Kategori Adı</label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Açıklama</label>
+                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="form-check form-switch mb-4">
+                <input asp-for="IsActive" class="form-check-input" type="checkbox" />
+                <label class="form-check-label" asp-for="IsActive">Kategori Aktif Olsun</label>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg me-1"></i>Güncelle</button>
+                <a href="/Category/Index" class="btn btn-light border">İptal</a>
+            </div>
+        </form>
+    </div>
+</div>
