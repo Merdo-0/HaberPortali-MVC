@@ -1,0 +1,51 @@
+﻿@model AssignRolesViewModel
+@{
+    ViewData["Title"] = "Rol Atama";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Kullanıcı Rollerini Yönet</h2>
+    <a asp-action="Users" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Kullanıcılara Dön
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm" style="max-width:600px;">
+    <div class="card-header bg-transparent py-3">
+        <div class="fw-bold">@Model.FullName</div>
+        <small class="text-muted">@Model.Email</small>
+    </div>
+    <div class="card-body p-4">
+        <form asp-action="AssignRoles" method="post">
+            <input type="hidden" asp-for="UserId" />
+            <input type="hidden" asp-for="FullName" />
+            <input type="hidden" asp-for="Email" />
+
+            <div class="list-group mb-4">
+                @for (int i = 0; i < Model.Roles.Count; i++)
+                {
+                    <input type="hidden" asp-for="Roles[i].RoleName" />
+                    <input type="hidden" asp-for="Roles[i].Description" />
+                    <label class="list-group-item list-group-item-action d-flex gap-3 align-items-start py-3">
+                        <input asp-for="Roles[i].IsSelected" class="form-check-input mt-1 flex-shrink-0" />
+                        <div>
+                            <div class="fw-semibold">@Model.Roles[i].RoleName</div>
+                            @if (!string.IsNullOrWhiteSpace(Model.Roles[i].Description))
+                            {
+                                <small class="text-muted">@Model.Roles[i].Description</small>
+                            }
+                        </div>
+                    </label>
+                }
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary fw-semibold px-4">
+                    <i class="bi bi-check2-circle me-1"></i>Rolleri Kaydet
+                </button>
+                <a asp-action="Users" class="btn btn-outline-secondary">İptal</a>
+            </div>
+        </form>
+    </div>
+</div>

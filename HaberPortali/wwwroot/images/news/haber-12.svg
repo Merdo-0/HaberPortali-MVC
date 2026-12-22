@@ -1,0 +1,19 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#475569" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)" />
+  <circle cx="1080" cy="120" r="240" fill="#ffffff" fill-opacity="0.08" />
+  <circle cx="960" cy="600" r="180" fill="#000000" fill-opacity="0.14" />
+  <rect x="80" y="190" width="210" height="46" rx="8" fill="#ffffff" fill-opacity="0.22" />
+  <text x="185" y="221" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="1.5">SAĞLIK</text>
+  <text x="80" y="315" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="700">Masa Başı Çalışanlarda Boyun</text>
+  <text x="80" y="377" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="700">ve Bel Sağlığı İçin 5</text>
+  <text x="80" y="439" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="700">Dakikalık Ergonomi Rehberi</text>
+
+  <line x1="80" y1="540" x2="220" y2="540" stroke="#ffffff" stroke-opacity="0.65" stroke-width="4" />
+  <text x="80" y="590" fill="#ffffff" fill-opacity="0.82" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="600">HABER PORTALI</text>
+</svg>

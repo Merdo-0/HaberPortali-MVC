@@ -1,32 +1,79 @@
-﻿@model HaberPortali.Models.Entities.Category
+﻿@model CategoryViewModel
 @{
     ViewData["Title"] = "Yeni Kategori Ekle";
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    Layout = "_AdminLayout";
 }
 
-<div class="card border-0 shadow-sm" style="max-width: 600px;">
-    <div class="card-header bg-white py-3">
-        <h6 class="mb-0 fw-bold">Yeni Kategori Oluştur</h6>
-    </div>
-    <div class="card-body">
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Yeni Kategori</h2>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Listeye Dön
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm" style="max-width:680px;">
+    <div class="card-body p-4">
         <form asp-action="Create" method="post">
-            <div class="mb-3">
-                <label class="form-label fw-semibold">Kategori Adı</label>
-                <input asp-for="Name" class="form-control" placeholder="Örn: Ekonomi" />
-                <span asp-validation-for="Name" class="text-danger small"></span>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Name" class="form-label fw-semibold"></label>
+                    <input asp-for="Name" class="form-control" placeholder="Örn: Bilim" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Slug" class="form-label fw-semibold"></label>
+                    <input asp-for="Slug" class="form-control" placeholder="Boş bırakılırsa otomatik üretilir" />
+                    <span asp-validation-for="Slug" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Description" class="form-label fw-semibold"></label>
+                    <textarea asp-for="Description" class="form-control" rows="2" placeholder="Kısa kategori açıklaması..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="ColorClass" class="form-label fw-semibold"></label>
+                    <select asp-for="ColorClass" id="colorSelect" class="form-select">
+                        <option value="bg-danger">Kırmızı</option>
+                        <option value="bg-primary">Mavi</option>
+                        <option value="bg-success">Yeşil</option>
+                        <option value="bg-warning text-dark">Sarı</option>
+                        <option value="bg-info text-dark">Turkuaz</option>
+                        <option value="bg-secondary">Gri</option>
+                        <option value="bg-dark">Koyu</option>
+                    </select>
+                    <div class="mt-2 small">
+                        Önizleme: <span id="badgePreview" class="badge @Model.ColorClass">Kategori Etiketi</span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="DisplayOrder" class="form-label fw-semibold"></label>
+                    <input asp-for="DisplayOrder" type="number" class="form-control" min="0" />
+                    <span asp-validation-for="DisplayOrder" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input asp-for="IsActive" class="form-check-input" role="switch" />
+                        <label asp-for="IsActive" class="form-check-label"></label>
+                    </div>
+                </div>
             </div>
-            <div class="mb-3">
-                <label class="form-label fw-semibold">Açıklama</label>
-                <textarea asp-for="Description" class="form-control" rows="3" placeholder="Kategori hakkında kısa bilgi..."></textarea>
-            </div>
-            <div class="form-check form-switch mb-4">
-                <input asp-for="IsActive" class="form-check-input" type="checkbox" checked />
-                <label class="form-check-label" asp-for="IsActive">Kategori Aktif Olsun</label>
-            </div>
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Kaydet</button>
-                <a href="/Category/Index" class="btn btn-light border">İptal</a>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary fw-semibold px-4">
+                    <i class="bi bi-check2-circle me-1"></i>Kaydet
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
             </div>
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.getElementById('colorSelect').addEventListener('change', function () {
+            document.getElementById('badgePreview').className = 'badge ' + this.value;
+        });
+    </script>
+}

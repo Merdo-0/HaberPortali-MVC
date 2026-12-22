@@ -1,123 +1,184 @@
-﻿@model List<HaberPortali.Models.Entities.News>
+﻿@model List<NewsViewModel>
 @{
     ViewData["Title"] = "Haber Yönetimi";
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    Layout = "_AdminLayout";
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
+    int? selectedCategory = ViewBag.SelectedCategory as int?;
+    string? selectedStatus = ViewBag.SelectedStatus as string;
+    string? search = ViewBag.Search as string;
 }
 
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle me-1"></i> @TempData["Success"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold mb-0">Tüm Haberler (@Model.Count)</h2>
+        <small class="text-muted">Yayın, manşet ve son dakika durumlarını sayfa yenilemeden değiştirebilirsiniz.</small>
     </div>
-}
+    <a asp-action="Create" class="btn btn-danger fw-semibold">
+        <i class="bi bi-plus-lg me-1"></i>Yeni Haber Ekle
+    </a>
+</div>
 
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <div>
-            <h6 class="mb-0 fw-bold"><i class="bi bi-file-earmark-richtext me-2 text-primary"></i>Tüm Haberler</h6>
-            <small class="text-muted">Durum butonuna tıklayarak AJAX ile sayfa yenilenmeden yayın durumunu değiştirebilirsiniz.</small>
-        </div>
-        <a href="/News/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Haber Ekle</a>
-    </div>
+<!-- Filtreleme -->
+<div class="card border-0 shadow-sm mb-3">
     <div class="card-body">
-        @if (Model.Count == 0)
-        {
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-newspaper fs-1 d-block mb-2"></i>
-                <p>Henüz hiç haber eklenmemiş.</p>
-                <a href="/News/Create" class="btn btn-primary btn-sm">İlk Haberi Ekle</a>
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Arama</label>
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Başlık veya özet ara..." />
             </div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Kategori</label>
+                <select name="categoryId" class="form-select">
+                    <option value="">Tüm Kategoriler</option>
+                    @foreach (var cat in categories)
+                    {
+                        <option value="@cat.Id" selected="@(selectedCategory == cat.Id)">@cat.Name (@cat.NewsList.Count)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Durum</label>
+                <select name="status" class="form-select">
+                    <option value="">Tümü</option>
+                    <option value="published" selected="@(selectedStatus == "published")">Yayında</option>
+                    <option value="draft" selected="@(selectedStatus == "draft")">Taslak</option>
+                    <option value="featured" selected="@(selectedStatus == "featured")">Manşet</option>
+                    <option value="breaking" selected="@(selectedStatus == "breaking")">Son Dakika</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel me-1"></i>Filtrele
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary" title="Temizle">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tablo -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="min-width:270px;">Haber</th>
+                    <th>Kategori</th>
+                    <th class="text-center">Yayında</th>
+                    <th class="text-center">Manşet</th>
+                    <th class="text-center">Son Dakika</th>
+                    <th class="text-end">Okunma</th>
+                    <th class="text-end" style="width:140px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="bi bi-newspaper fs-1 d-block mb-2 opacity-50"></i>
+                            Filtreye uygun haber bulunamadı.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in Model)
+                    {
                         <tr>
-                            <th style="width: 80px;">Görsel</th>
-                            <th>Başlık</th>
-                            <th>Kategori</th>
-                            <th>Editör</th>
-                            <th>Tarih</th>
-                            <th>Durum (AJAX)</th>
-                            <th class="text-end">İşlemler</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in Model)
-                        {
-                            <tr>
-                                <td>
-                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
-                                    {
-                                        <img src="@item.ImageUrl" alt="kapak" class="rounded object-fit-cover" style="width: 65px; height: 45px;" />
-                                    }
-                                    else
-                                    {
-                                        <div class="bg-light text-muted rounded d-flex align-items-center justify-content-center small" style="width: 65px; height: 45px;">
-                                            Yok
-                                        </div>
-                                    }
-                                </td>
-                                <td>
-                                    <div class="fw-semibold">@item.Title</div>
-                                    <small class="text-muted">@(item.Summary.Length > 60 ? item.Summary.Substring(0, 60) + "..." : item.Summary)</small>
-                                </td>
-                                <td><span class="badge bg-info text-dark">@item.Category?.Name</span></td>
-                                <td class="small">@item.User?.FullName</td>
-                                <td class="small text-muted">@item.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
-                                <td>
-                                    <button type="button"
-                                            class="btn btn-sm toggle-publish-btn @(item.IsPublished ? "btn-success" : "btn-warning text-dark")"
-                                            data-id="@item.Id">
-                                        @(item.IsPublished ? "Yayında" : "Taslak")
-                                    </button>
-                                </td>
-                                <td class="text-end">
-                                    <a href="/News/Edit/@item.Id" class="btn btn-sm btn-outline-warning me-1">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img src="@(item.ImageUrl ?? "/images/news/haber-1.svg")"
+                                         alt="@item.Title"
+                                         class="rounded object-fit-cover flex-shrink-0 border"
+                                         style="width:72px;height:46px;" />
+                                    <div style="max-width:260px;">
+                                        <div class="fw-semibold small text-truncate" title="@item.Title">@item.Title</div>
+                                        <small class="text-muted">
+                                            @(string.IsNullOrWhiteSpace(item.AuthorName) ? "-" : item.AuthorName) · @item.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                                        </small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary-emphasis">@item.CategoryName</span>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block m-0">
+                                    <input class="form-check-input toggle-news-flag" type="checkbox" role="switch"
+                                           data-id="@item.Id" data-url="@Url.Action("TogglePublish", "News")"
+                                           data-label="Yayın durumu" checked="@item.IsPublished" />
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block m-0">
+                                    <input class="form-check-input toggle-news-flag" type="checkbox" role="switch"
+                                           data-id="@item.Id" data-url="@Url.Action("ToggleFeatured", "News")"
+                                           data-label="Manşet durumu" checked="@item.IsFeatured" />
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block m-0">
+                                    <input class="form-check-input toggle-news-flag" type="checkbox" role="switch"
+                                           data-id="@item.Id" data-url="@Url.Action("ToggleBreaking", "News")"
+                                           data-label="Son Dakika durumu" checked="@item.IsBreaking" />
+                                </div>
+                            </td>
+                            <td class="text-end small">
+                                <div class="fw-semibold">@item.ViewCount.ToString("N0")</div>
+                                <small class="text-muted"><i class="bi bi-heart-fill text-danger me-1"></i>@item.LikeCount</small>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@item.Id" target="_blank"
+                                       class="btn btn-sm btn-outline-info" title="Sitede Görüntüle">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a asp-action="Edit" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-primary" title="Düzenle">
                                         <i class="bi bi-pencil"></i>
                                     </a>
-                                    <a href="/News/Delete/@item.Id" class="btn btn-sm btn-outline-danger"
-                                       onclick="return confirm('Bu haberi silmek istediğinize emin misiniz?');">
-                                        <i class="bi bi-trash"></i>
-                                    </a>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
+                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bu haberi silmek istediğinize emin misiniz?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        $(document).ready(function () {
-            $(".toggle-publish-btn").click(function () {
-                var btn = $(this);
-                var newsId = btn.data("id");
-
-                $.ajax({
-                    url: "/News/TogglePublish",
-                    type: "POST",
-                    data: { id: newsId },
-                    success: function (response) {
-                        if (response.success) {
-                            if (response.isPublished) {
-                                btn.removeClass("btn-warning text-dark").addClass("btn-success").text("Yayında");
-                            } else {
-                                btn.removeClass("btn-success").addClass("btn-warning text-dark").text("Taslak");
-                            }
-                        } else {
-                            alert(response.message);
-                        }
-                    },
-                    error: function () {
-                        alert("Sunucu ile iletişim kurulurken hata oluştu.");
+        document.querySelectorAll('.toggle-news-flag').forEach(sw => {
+            sw.addEventListener('change', async function () {
+                const prev = !this.checked;
+                const url = this.dataset.url;
+                const id = this.dataset.id;
+                const label = this.dataset.label;
+                this.disabled = true;
+                try {
+                    const data = await window.hpPost(url, { id: id });
+                    if (data.success) {
+                        window.hpShowToast('Güncellendi', label + ' değiştirildi.', 'success');
+                    } else {
+                        this.checked = prev;
+                        window.hpShowToast('Hata', data.message || 'İşlem başarısız.', 'danger');
                     }
-                });
+                } catch (err) {
+                    this.checked = prev;
+                    window.hpShowToast('Hata', err.message, 'danger');
+                } finally {
+                    this.disabled = false;
+                }
             });
         });
     </script>

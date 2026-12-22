@@ -1,0 +1,65 @@
+﻿@model List<UserWithRolesViewModel>
+@{
+    ViewData["Title"] = "Kullanıcılar & Roller";
+    Layout = "_AdminLayout";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold mb-0">Kayıtlı Kullanıcılar (@Model.Count)</h2>
+        <small class="text-muted">Kullanıcılara birden fazla rol atayabilir veya yetkilerini güncelleyebilirsiniz.</small>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-shield-lock me-1"></i>Rol Listesi
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ad Soyad</th>
+                    <th>E-posta</th>
+                    <th>Roller</th>
+                    <th class="text-center">Haber</th>
+                    <th>Kayıt Tarihi</th>
+                    <th class="text-end" style="width:140px;">Yetki</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@user.FullName</td>
+                        <td class="small text-muted">@user.Email</td>
+                        <td>
+                            @if (user.Roles.Count == 0)
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Rol yok</span>
+                            }
+                            else
+                            {
+                                @foreach (var role in user.Roles)
+                                {
+                                    var rClass = role == "Admin" ? "bg-danger"
+                                        : role == "Editor" ? "bg-primary"
+                                        : "bg-secondary";
+                                    <span class="badge @rClass me-1">@role</span>
+                                }
+                            }
+                        </td>
+                        <td class="text-center small fw-semibold">@user.NewsCount</td>
+                        <td class="small text-muted">@user.CreatedAt.ToString("dd.MM.yyyy")</td>
+                        <td class="text-end">
+                            <a asp-action="AssignRoles" asp-route-userId="@user.UserId"
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-person-gear me-1"></i>Rol Ata
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

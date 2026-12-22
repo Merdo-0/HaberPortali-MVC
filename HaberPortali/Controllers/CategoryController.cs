@@ -1,93 +1,144 @@
-﻿using HaberPortali.Models.Entities;
+﻿using System.Globalization;
+using System.Text.RegularExpressions;
+using AutoMapper;
+using HaberPortali.Models.Entities;
+using HaberPortali.Models.ViewModels;
 using HaberPortali.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HaberPortali.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Admin,Editor")]
     public class CategoryController : Controller
     {
-        private readonly IRepository<Category> _categoryRepository;
-        private readonly IRepository<News> _newsRepository;
+        private readonly CategoryRepository _categoryRepository;
+        private readonly NewsRepository _newsRepository;
+        private readonly IMapper _mapper;
 
-        public CategoryController(IRepository<Category> categoryRepository, IRepository<News> newsRepository)
+        public CategoryController(
+            CategoryRepository categoryRepository,
+            NewsRepository newsRepository,
+            IMapper mapper)
         {
             _categoryRepository = categoryRepository;
             _newsRepository = newsRepository;
+            _mapper = mapper;
         }
 
-        // Kategorileri Listeleme
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            var categories = _categoryRepository.GetAll();
-            return View(categories);
+            var categories = await _categoryRepository.GetAllWithNewsCountAsync();
+            var model = _mapper.Map<List<CategoryViewModel>>(categories);
+            return View(model);
         }
 
-        // Yeni Kategori Ekleme Sayfası (Formu Gösterir)
         [HttpGet]
         public IActionResult Create()
         {
-            return View();
+            return View(new CategoryViewModel { IsActive = true, ColorClass = "bg-primary" });
         }
 
-        // Yeni Kategori Kaydetme İşlemi (Formdan Gelen Veriyi Yazar)
         [HttpPost]
-        public IActionResult Create(Category category)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(CategoryViewModel model)
         {
             if (!ModelState.IsValid)
-            {
-                return View(category);
-            }
+                return View(model);
 
-            _categoryRepository.Add(category);
-            _categoryRepository.Save();
-            TempData["Success"] = "Kategori başarıyla eklendi.";
-            return RedirectToAction("Index");
+            var category = _mapper.Map<Category>(model);
+            category.Slug = string.IsNullOrWhiteSpace(model.Slug)
+                ? GenerateSlug(model.Name)
+                : GenerateSlug(model.Slug);
+
+            await _categoryRepository.AddAsync(category);
+            await _categoryRepository.SaveChangesAsync();
+
+            TempData["Success"] = $"'{category.Name}' kategorisi başarıyla eklendi.";
+            return RedirectToAction(nameof(Index));
         }
 
-        // Kategori Düzenleme Sayfası
         [HttpGet]
-        public IActionResult Edit(int id)
+        public async Task<IActionResult> Edit(int id)
         {
-            var category = _categoryRepository.GetById(id);
-            if (category == null) return NotFound();
-            return View(category);
+            var category = await _categoryRepository.GetByIdAsync(id);
+            if (category == null)
+                return NotFound();
+
+            var model = _mapper.Map<CategoryViewModel>(category);
+            return View(model);
         }
 
-        // Kategori Güncelleme İşlemi
         [HttpPost]
-        public IActionResult Edit(Category category)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, CategoryViewModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                return View(category);
-            }
+            if (id != model.Id)
+                return BadRequest();
 
-            _categoryRepository.Update(category);
-            _categoryRepository.Save();
-            TempData["Success"] = "Kategori güncellendi.";
-            return RedirectToAction("Index");
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var existing = await _categoryRepository.GetByIdAsync(id);
+            if (existing == null)
+                return NotFound();
+
+            _mapper.Map(model, existing);
+            existing.Slug = string.IsNullOrWhiteSpace(model.Slug)
+                ? GenerateSlug(model.Name)
+                : GenerateSlug(model.Slug);
+
+            _categoryRepository.Update(existing);
+            await _categoryRepository.SaveChangesAsync();
+
+            TempData["Success"] = $"'{existing.Name}' kategorisi güncellendi.";
+            return RedirectToAction(nameof(Index));
         }
 
-        // Kategori Silme İşlemi
-        public IActionResult Delete(int id)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id)
         {
-            var category = _categoryRepository.GetById(id);
-            if (category == null) return NotFound();
+            var category = await _categoryRepository.GetByIdAsync(id);
+            if (category == null)
+                return NotFound();
 
-            // İçinde haber bulunan kategori silinirse veritabanı hatası oluşmasın diye kontrol ediyoruz
-            bool hasNews = _newsRepository.GetAll().Any(n => n.CategoryId == id);
-            if (hasNews)
+            if (await _newsRepository.AnyAsync(n => n.CategoryId == id))
             {
-                TempData["Error"] = "Bu kategoriye ait haberler bulunduğu için silinemez! Önce ilgili haberleri silin veya kategorisini değiştirin.";
-                return RedirectToAction("Index");
+                TempData["Error"] = $"'{category.Name}' kategorisine bağlı haberler olduğu için silinemez. Önce haberlerin kategorisini değiştirin.";
+                return RedirectToAction(nameof(Index));
             }
 
             _categoryRepository.Delete(category);
-            _categoryRepository.Save();
-            TempData["Success"] = "Kategori silindi.";
-            return RedirectToAction("Index");
+            await _categoryRepository.SaveChangesAsync();
+
+            TempData["Success"] = $"'{category.Name}' kategorisi silindi.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleActive(int id)
+        {
+            var category = await _categoryRepository.GetByIdAsync(id);
+            if (category == null)
+                return Json(new { success = false, message = "Kategori bulunamadı." });
+
+            category.IsActive = !category.IsActive;
+            _categoryRepository.Update(category);
+            await _categoryRepository.SaveChangesAsync();
+
+            return Json(new { success = true, isActive = category.IsActive });
+        }
+
+        private static string GenerateSlug(string text)
+        {
+            var s = text.Trim().ToLower(new CultureInfo("tr-TR"));
+            s = s.Replace("ğ", "g").Replace("ü", "u").Replace("ş", "s")
+                 .Replace("ı", "i").Replace("ö", "o").Replace("ç", "c");
+            s = Regex.Replace(s, @"[^a-z0-9\s-]", "");
+            s = Regex.Replace(s, @"\s+", "-").Trim('-');
+            return string.IsNullOrWhiteSpace(s) ? "kategori" : s;
         }
     }
 }

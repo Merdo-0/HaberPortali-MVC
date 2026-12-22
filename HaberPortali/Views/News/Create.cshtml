@@ -1,59 +1,166 @@
-﻿@model HaberPortali.Models.ViewModels.NewsViewModel
+﻿@model NewsViewModel
 @{
     ViewData["Title"] = "Yeni Haber Ekle";
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    Layout = "_AdminLayout";
 }
 
-<div class="card border-0 shadow-sm" style="max-width: 800px;">
-    <div class="card-header bg-white py-3">
-        <h6 class="mb-0 fw-bold"><i class="bi bi-plus-circle me-2 text-primary"></i>Yeni Haber Oluştur</h6>
-    </div>
-    <div class="card-body">
-        <form asp-action="Create" method="post" enctype="multipart/form-data">
-            <div class="row g-3">
-                <div class="col-md-8">
-                    <label class="form-label fw-semibold">Haber Başlığı</label>
-                    <input asp-for="Title" class="form-control" placeholder="Haber başlığını giriniz..." />
-                    <span asp-validation-for="Title" class="text-danger small"></span>
-                </div>
+@section Styles {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" />
+    <style>
+        #quillEditor {
+            min-height: 290px;
+            font-size: 0.98rem;
+        }
 
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">Kategori</label>
-                    <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
-                        <option value="">-- Kategori Seçiniz --</option>
-                    </select>
-                    <span asp-validation-for="CategoryId" class="text-danger small"></span>
-                </div>
+        [data-bs-theme="dark"] .ql-toolbar.ql-snow,
+        [data-bs-theme="dark"] .ql-container.ql-snow {
+            border-color: var(--bs-border-color);
+            color: var(--bs-body-color);
+        }
 
-                <div class="col-12">
-                    <label class="form-label fw-semibold">Kısa Özet (Spot)</label>
-                    <textarea asp-for="Summary" class="form-control" rows="2" placeholder="Haber listesinde görünecek kısa özet..."></textarea>
-                    <span asp-validation-for="Summary" class="text-danger small"></span>
-                </div>
+        [data-bs-theme="dark"] .ql-snow .ql-stroke {
+            stroke: #cbd5e1;
+        }
 
-                <div class="col-12">
-                    <label class="form-label fw-semibold">Haber İçeriği</label>
-                    <textarea asp-for="Content" class="form-control" rows="6" placeholder="Haberin tam metnini buraya yazınız..."></textarea>
-                    <span asp-validation-for="Content" class="text-danger small"></span>
-                </div>
+        [data-bs-theme="dark"] .ql-snow .ql-fill {
+            fill: #cbd5e1;
+        }
 
-                <div class="col-md-8">
-                    <label class="form-label fw-semibold">Kapak Görseli</label>
-                    <input asp-for="ImageFile" type="file" accept="image/*" class="form-control" />
-                </div>
+        [data-bs-theme="dark"] .ql-snow .ql-picker {
+            color: #cbd5e1;
+        }
 
-                <div class="col-md-4 d-flex align-items-end">
-                    <div class="form-check form-switch mb-2">
-                        <input asp-for="IsPublished" class="form-check-input" type="checkbox" checked />
-                        <label class="form-check-label fw-semibold" asp-for="IsPublished">Hemen Yayınla</label>
+        [data-bs-theme="dark"] .ql-snow .ql-picker-options {
+            background-color: #1e293b;
+            border-color: var(--bs-border-color);
+        }
+    </style>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Yeni Haber Oluştur</h2>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Listeye Dön
+    </a>
+</div>
+
+<form asp-action="Create" method="post" enctype="multipart/form-data" id="newsForm">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label fw-semibold"></label>
+                        <input asp-for="Title" class="form-control form-control-lg" placeholder="Dikkat çekici bir haber başlığı yazın..." />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Summary" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Summary" class="form-control" rows="3" placeholder="Haberin kısa özeti (spot)..."></textarea>
+                        <span asp-validation-for="Summary" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-1">
+                        <label asp-for="Content" class="form-label fw-semibold"></label>
+                        <div id="quillEditor" class="bg-body rounded-bottom"></div>
+                        <textarea asp-for="Content" id="newsContentInput" class="d-none"></textarea>
+                        <span asp-validation-for="Content" class="text-danger small"></span>
                     </div>
                 </div>
+            </div>
+        </div>
 
-                <div class="col-12 pt-3 border-top d-flex gap-2">
-                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-save me-1"></i>Haberi Kaydet</button>
-                    <a href="/News/Index" class="btn btn-light border">İptal</a>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-transparent fw-bold small">Yayın Ayarları</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="CategoryId" class="form-label fw-semibold small"></label>
+                        <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select">
+                            <option value="0">-- Kategori Seçin --</option>
+                        </select>
+                        <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check form-switch mb-2">
+                        <input asp-for="IsPublished" class="form-check-input" role="switch" />
+                        <label asp-for="IsPublished" class="form-check-label"></label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input asp-for="IsFeatured" class="form-check-input" role="switch" />
+                        <label asp-for="IsFeatured" class="form-check-label"></label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input asp-for="IsBreaking" class="form-check-input" role="switch" />
+                        <label asp-for="IsBreaking" class="form-check-label text-danger fw-semibold"></label>
+                        <div class="form-text">Açıkken kaydedilirse ziyaretçilere anlık SignalR bildirimi gider.</div>
+                    </div>
                 </div>
             </div>
-        </form>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-transparent fw-bold small">Kapak Görseli</div>
+                <div class="card-body">
+                    <div class="mb-2 text-center border rounded p-2 bg-body-tertiary">
+                        <img id="imagePreview" src="/images/news/haber-1.svg" alt="Önizleme"
+                             class="img-fluid rounded object-fit-cover" style="max-height:170px;width:100%;" />
+                    </div>
+                    <input asp-for="ImageFile" id="imageFileInput" type="file" class="form-control form-control-sm"
+                           accept=".jpg,.jpeg,.png,.webp" />
+                    <div class="form-text">JPG, PNG veya WEBP (en fazla 5 MB). Boş bırakılırsa varsayılan kapak kullanılır.</div>
+                    <span asp-validation-for="ImageFile" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-danger w-100 py-2 fw-semibold">
+                <i class="bi bi-check2-circle me-1"></i>Haberi Kaydet
+            </button>
+        </div>
     </div>
-</div>
+</form>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
+    <script>
+        (function () {
+            const hiddenInput = document.getElementById('newsContentInput');
+            const quill = new Quill('#quillEditor', {
+                theme: 'snow',
+                placeholder: 'Haber metnini buraya yazın...',
+                modules: {
+                    toolbar: [
+                        [{ header: [2, 3, false] }],
+                        ['bold', 'italic', 'underline'],
+                        [{ list: 'ordered' }, { list: 'bullet' }],
+                        ['blockquote', 'link'],
+                        ['clean']
+                    ]
+                }
+            });
+
+            if (hiddenInput.value) {
+                quill.root.innerHTML = hiddenInput.value;
+            }
+
+            function syncContent() {
+                const html = quill.root.innerHTML.trim();
+                const plain = quill.getText().trim();
+                hiddenInput.value = plain.length === 0 ? '' : html;
+            }
+
+            quill.on('text-change', syncContent);
+            document.getElementById('newsForm').addEventListener('submit', syncContent);
+
+            document.getElementById('imageFileInput').addEventListener('change', function () {
+                const file = this.files && this.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = e => document.getElementById('imagePreview').src = e.target.result;
+                reader.readAsDataURL(file);
+            });
+        })();
+    </script>
+}

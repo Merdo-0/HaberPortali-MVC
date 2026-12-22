@@ -1,96 +1,372 @@
-﻿@model List<HaberPortali.Models.Entities.News>
+﻿@using System.Text.Json
+@model AdminDashboardViewModel
 @{
     ViewData["Title"] = "Kontrol Paneli";
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    Layout = "_AdminLayout";
 }
 
-<div class="row g-4 mb-4">
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-primary text-white">
-            <div class="card-body d-flex justify-content-between align-items-center p-4">
+<!-- KPI Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
                 <div>
-                    <h6 class="text-uppercase mb-1 opacity-75">Toplam Haber</h6>
-                    <h2 class="fw-bold mb-0">@ViewBag.TotalNews</h2>
+                    <div class="text-muted small fw-semibold">Toplam Haber</div>
+                    <div class="fs-2 fw-bold lh-sm mt-1">@Model.TotalNews</div>
+                    <small class="text-success">@Model.PublishedNews yayında · @Model.DraftNews taslak</small>
                 </div>
-                <i class="bi bi-newspaper fs-1 opacity-50"></i>
+                <div class="rounded-3 bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+                     style="width:52px;height:52px;">
+                    <i class="bi bi-newspaper fs-4"></i>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-success text-white">
-            <div class="card-body d-flex justify-content-between align-items-center p-4">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
                 <div>
-                    <h6 class="text-uppercase mb-1 opacity-75">Yayındaki Haberler</h6>
-                    <h2 class="fw-bold mb-0">@ViewBag.PublishedNews</h2>
+                    <div class="text-muted small fw-semibold">Toplam Okunma</div>
+                    <div class="fs-2 fw-bold lh-sm mt-1">@Model.TotalViews.ToString("N0")</div>
+                    <small class="text-muted">@Model.FeaturedNews manşet haberi</small>
                 </div>
-                <i class="bi bi-check-circle fs-1 opacity-50"></i>
+                <div class="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center"
+                     style="width:52px;height:52px;">
+                    <i class="bi bi-eye fs-4"></i>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-dark text-white">
-            <div class="card-body d-flex justify-content-between align-items-center p-4">
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
                 <div>
-                    <h6 class="text-uppercase mb-1 opacity-75">Toplam Kategori</h6>
-                    <h2 class="fw-bold mb-0">@ViewBag.TotalCategories</h2>
+                    <div class="text-muted small fw-semibold">Anlık Ziyaretçi</div>
+                    <div id="dashOnlineCount" class="fs-2 fw-bold lh-sm mt-1 text-success">1</div>
+                    <small class="text-muted">@Model.TotalUsers kayıtlı üye</small>
                 </div>
-                <i class="bi bi-tags fs-1 opacity-50"></i>
+                <div class="rounded-3 bg-success-subtle text-success d-flex align-items-center justify-content-center"
+                     style="width:52px;height:52px;">
+                    <i class="bi bi-broadcast fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted small fw-semibold">Bekleyen İşler</div>
+                    <div class="fs-2 fw-bold lh-sm mt-1">@Model.PendingToDos</div>
+                    <small class="text-muted">@Model.TotalComments yorum (@Model.PendingComments onaysız)</small>
+                </div>
+                <div class="rounded-3 bg-warning-subtle text-warning-emphasis d-flex align-items-center justify-content-center"
+                     style="width:52px;height:52px;">
+                    <i class="bi bi-check2-square fs-4"></i>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>Son Eklenen Haberler</h6>
-        <a href="/News/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Yeni Haber Ekle</a>
-    </div>
+<!-- Canlı Son Dakika Yayın Kutusu  -->
+<div class="card border-0 shadow-sm mb-4 border-start border-danger border-4">
     <div class="card-body">
-        @if (Model.Count == 0)
-        {
-            <div class="text-center py-4 text-muted">
-                <p class="mb-2">Henüz sisteme eklenmiş bir haber bulunmuyor.</p>
-                <a href="/News/Create" class="btn btn-outline-primary btn-sm">İlk Haberi Oluştur</a>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div>
+                <h2 class="h6 fw-bold mb-0 text-danger">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>Canlı "Son Dakika" Yayını 
+                </h2>
+                <small class="text-muted">Buradan gönderdiğiniz mesaj, siteyi o an açık tutan tüm ziyaretçilerin ekranında anında görünür.</small>
             </div>
-        }
-        else
-        {
+        </div>
+        <div class="input-group">
+            <input type="text" id="breakingInput" class="form-control" maxlength="180"
+                   placeholder="Örn: İstanbul'da yeni metro hattı yarın hizmete açılıyor..." />
+            <button type="button" id="breakingSendBtn" class="btn btn-danger fw-semibold px-4">
+                <i class="bi bi-broadcast-pin me-1"></i>Canlı Yayınla
+            </button>
+        </div>
+        <div id="breakingFeedback" class="small mt-2 d-none"></div>
+    </div>
+</div>
+
+<!-- Grafikler (Chart.js) -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">Kategorilere Göre Haber Dağılımı</h2>
+                <span class="badge bg-body-secondary text-body">@Model.TotalCategories kategori</span>
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center" style="height: 290px;">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                <h2 class="h6 fw-bold mb-0">En Çok Okunan 5 Haber</h2>
+            </div>
+            <div class="card-body" style="height: 290px;">
+                <canvas id="topNewsChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alt Tablolar -->
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent border-0 pt-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">Son Eklenen Haberler</h2>
+                <a asp-controller="News" asp-action="Index" class="btn btn-sm btn-outline-primary">Tümünü Gör</a>
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Başlık</th>
+                            <th>Haber</th>
                             <th>Kategori</th>
-                            <th>Editör</th>
-                            <th>Tarih</th>
                             <th>Durum</th>
+                            <th class="text-end">Okunma</th>
+                            <th class="text-end">İşlem</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model)
+                        @foreach (var item in Model.RecentNews)
                         {
                             <tr>
-                                <td class="fw-semibold">@item.Title</td>
-                                <td><span class="badge bg-secondary">@item.Category?.Name</span></td>
-                                <td>@item.User?.FullName</td>
-                                <td class="small text-muted">@item.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img src="@(item.ImageUrl ?? "/images/news/haber-1.svg")"
+                                             alt="@item.Title" class="rounded object-fit-cover flex-shrink-0"
+                                             style="width:52px;height:36px;" />
+                                        <div class="text-truncate" style="max-width:220px;">
+                                            <div class="fw-semibold small text-truncate">@item.Title</div>
+                                            <small class="text-muted">@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge @(item.Category?.ColorClass ?? "bg-secondary")">
+                                        @(item.Category?.Name ?? "-")
+                                    </span>
+                                </td>
                                 <td>
                                     @if (item.IsPublished)
                                     {
-                                        <span class="badge bg-success">Yayında</span>
+                                        <span class="badge bg-success-subtle text-success-emphasis">Yayında</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-warning text-dark">Taslak</span>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">Taslak</span>
                                     }
+                                </td>
+                                <td class="text-end small fw-semibold">@item.ViewCount.ToString("N0")</td>
+                                <td class="text-end">
+                                    <a asp-controller="News" asp-action="Edit" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-secondary" title="Düzenle">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        }
+        </div>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-3">
+        <!-- Yaklaşan Görevler -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">Bekleyen Görevler </h2>
+                <a asp-controller="ToDo" asp-action="Index" class="small text-decoration-none">Tümü →</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (Model.UpcomingToDos.Count == 0)
+                {
+                    <div class="p-3 text-muted small text-center">Tüm görevler tamamlandı.</div>
+                }
+                else
+                {
+                    @foreach (var todo in Model.UpcomingToDos)
+                    {
+                        var pClass = todo.Priority == "Yüksek" ? "bg-danger"
+                        : todo.Priority == "Orta" ? "bg-warning text-dark"
+                        : "bg-secondary";
+                        <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="small fw-semibold">@todo.Title</div>
+                                <small class="text-muted">
+                                    @(todo.User?.FullName ?? "Atanmadı")
+                                    @if (todo.DueDate.HasValue)
+                                    {
+                                        <span> · @todo.DueDate.Value.ToString("dd.MM.yyyy")</span>
+                                    }
+                                </small>
+                            </div>
+                            <span class="badge @pClass flex-shrink-0">@todo.Priority</span>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Son Yorumlar -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">Son Okuyucu Yorumları</h2>
+                <a asp-controller="Comment" asp-action="Index" class="small text-decoration-none">Tümü →</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (Model.RecentComments.Count == 0)
+                {
+                    <div class="p-3 text-muted small text-center">Henüz yorum bulunmuyor.</div>
+                }
+                else
+                {
+                    @foreach (var comment in Model.RecentComments)
+                    {
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold">@(comment.User?.FullName ?? "Üye")</span>
+                                <span class="badge @(comment.IsApproved ? "bg-success-subtle text-success-emphasis" : "bg-warning-subtle text-warning-emphasis")">
+                                    @(comment.IsApproved ? "Onaylı" : "Gizli")
+                                </span>
+                            </div>
+                            <div class="small text-muted text-truncate">@comment.Content</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script>
+        const categoryLabels = @Html.Raw(JsonSerializer.Serialize(Model.CategoryChartLabels));
+        const categoryData = @Html.Raw(JsonSerializer.Serialize(Model.CategoryChartData));
+        const topNewsLabels = @Html.Raw(JsonSerializer.Serialize(Model.TopNewsLabels));
+        const topNewsViews = @Html.Raw(JsonSerializer.Serialize(Model.TopNewsViews));
+
+        let categoryChart, topNewsChart;
+
+        function getChartColors() {
+            const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+            return {
+                text: isDark ? '#cbd5e1' : '#334155',
+                grid: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'
+            };
+        }
+
+        function renderCharts() {
+            if (typeof Chart === 'undefined') return;
+            const c = getChartColors();
+
+            if (categoryChart) categoryChart.destroy();
+            if (topNewsChart) topNewsChart.destroy();
+
+            categoryChart = new Chart(document.getElementById('categoryChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: categoryLabels,
+                    datasets: [{
+                        data: categoryData,
+                        backgroundColor: ['#ef4444', '#2563eb', '#10b981', '#f59e0b', '#06b6d4', '#64748b', '#8b5cf6'],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: c.text, boxWidth: 12, padding: 12 }
+                        }
+                    }
+                }
+            });
+
+            topNewsChart = new Chart(document.getElementById('topNewsChart'), {
+                type: 'bar',
+                data: {
+                    labels: topNewsLabels,
+                    datasets: [{
+                        label: 'Okunma',
+                        data: topNewsViews,
+                        backgroundColor: 'rgba(220, 38, 38, 0.85)',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: c.text, maxRotation: 18, minRotation: 0 },
+                            grid: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: c.text },
+                            grid: { color: c.grid }
+                        }
+                    }
+                }
+            });
+        }
+
+        renderCharts();
+        window.addEventListener('hp-theme-changed', renderCharts);
+
+        // Son Dakika canlı yayın gönderimi
+        (function () {
+            const input = document.getElementById('breakingInput');
+            const btn = document.getElementById('breakingSendBtn');
+            const feedback = document.getElementById('breakingFeedback');
+            if (!btn || !input) return;
+
+            btn.addEventListener('click', async () => {
+                const msg = input.value.trim();
+                feedback.classList.remove('d-none', 'text-danger', 'text-success');
+                if (!msg) {
+                    feedback.classList.add('text-danger');
+                    feedback.textContent = 'Lütfen yayınlanacak bir başlık yazın.';
+                    return;
+                }
+                btn.disabled = true;
+                try {
+                    const data = await window.hpPost('@Url.Action("BroadcastBreakingNews", "Admin")', { message: msg });
+                    if (data.success) {
+                        feedback.classList.add('text-success');
+                        feedback.textContent = data.message;
+                        input.value = '';
+                    } else {
+                        feedback.classList.add('text-danger');
+                        feedback.textContent = data.message || 'Gönderilemedi.';
+                    }
+                } catch (err) {
+                    feedback.classList.add('text-danger');
+                    feedback.textContent = 'Bir hata oluştu: ' + err.message;
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        })();
+    </script>
+}

@@ -1,49 +1,542 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@using System.Globalization
+@inject HaberPortali.Repositories.CategoryRepository CategoryRepo
+@inject UserManager<AppUser> UserManager
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var activeCategories = await CategoryRepo.GetActiveOrderedAsync();
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var activeCatId = ViewContext.RouteData.Values["id"]?.ToString() ?? "";
+    var currentSearch = Context.Request.Query["q"].ToString();
+
+    AppUser? currentUser = null;
+    if (User.Identity?.IsAuthenticated == true)
+    {
+        currentUser = await UserManager.GetUserAsync(User);
+    }
+    var displayName = currentUser?.FullName ?? User.Identity?.Name ?? "Hesabım";
+    var userInitial = !string.IsNullOrWhiteSpace(displayName)
+        ? displayName.Substring(0, 1).ToUpper(new CultureInfo("tr-TR"))
+        : "Ü";
+    var isStaff = User.IsInRole("Admin") || User.IsInRole("Editor");
+    var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    var todayText = DateTime.Now.ToString("dd MMMM yyyy, dddd", new CultureInfo("tr-TR"));
+}
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - HaberPortali</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/HaberPortali.styles.css" asp-append-version="true" />
+    <meta name="csrf-token" content="@csrfToken" />
+    <title>@ViewData["Title"] - Haber Portalı</title>
+    <script>
+        (function () {
+            const saved = localStorage.getItem('hp_theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', saved);
+        })();
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bs-tertiary-bg);
+        }
+
+        .validation-summary-valid {
+            display: none;
+        }
+
+        .hp-topbar {
+            background: #0f172a;
+            color: #cbd5e1;
+            font-size: 0.78rem;
+        }
+
+        .hp-brand-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #dc2626, #ef4444);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.05rem;
+            letter-spacing: -0.5px;
+        }
+
+        .hp-navbar {
+            background: var(--bs-body-bg);
+            border-bottom: 1px solid var(--bs-border-color);
+        }
+
+        .hp-nav-cat {
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.45rem 0.75rem !important;
+            border-radius: 8px;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+            .hp-nav-cat:hover {
+                background: var(--bs-tertiary-bg);
+                color: #dc2626 !important;
+            }
+
+            .hp-nav-cat.active {
+                color: #dc2626 !important;
+                background: rgba(220, 38, 38, 0.08);
+            }
+
+        .hp-news-card {
+            border: 0;
+            border-radius: 14px;
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            background: var(--bs-body-bg);
+        }
+
+            .hp-news-card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12) !important;
+            }
+
+        .hp-news-thumb {
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .hp-line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .hp-line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .hp-pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            display: inline-block;
+            box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+            animation: hpPulse 1.8s infinite;
+        }
+
+        @@keyframes hpPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+            }
+
+            70% {
+                box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+            }
+        }
+
+        .hp-live-banner {
+            background: linear-gradient(90deg, #991b1b, #dc2626);
+            color: #fff;
+            animation: hpSlideDown 0.3s ease;
+        }
+
+        @@keyframes hpSlideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hp-user-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.78rem;
+            object-fit: cover;
+        }
+
+        .hp-footer {
+            background: #0f172a;
+            color: #94a3b8;
+        }
+
+            .hp-footer a {
+                color: #cbd5e1;
+                text-decoration: none;
+            }
+
+                .hp-footer a:hover {
+                    color: #fff;
+                }
+    </style>
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">HaberPortali</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+    <!-- Üst Bilgi Şeridi -->
+    <div class="hp-topbar py-1">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-3">
+                <span><i class="bi bi-calendar3 me-1"></i>@todayText</span>
+                <span class="d-none d-sm-inline-flex align-items-center gap-1">
+                    <span class="hp-pulse"></span>
+                    <span>Anlık okuyucu: <strong id="publicOnlineCount" class="text-white">1</strong></span>
+                </span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                @if (isStaff)
+                {
+                    <a asp-controller="Admin" asp-action="Index" class="text-warning text-decoration-none fw-semibold">
+                        <i class="bi bi-speedometer2 me-1"></i>Yönetim Paneli
+                    </a>
+                }
+                <a asp-controller="Home" asp-action="Search" class="text-light text-decoration-none opacity-75">
+                    Tüm Haberler
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ana Header & Navigasyon -->
+    <header class="sticky-top shadow-sm">
+        <nav class="navbar navbar-expand-lg hp-navbar py-2">
+            <div class="container">
+                <a asp-controller="Home" asp-action="Index" class="navbar-brand d-flex align-items-center gap-2 me-lg-4">
+                    <span class="hp-brand-badge">HP</span>
+                    <div class="lh-1">
+                        <div class="fw-bold fs-5 text-body">Haber <span class="text-danger">Portalı</span></div>
+                        <small class="text-muted" style="font-size:0.65rem;letter-spacing:0.08em;">GÜNCEL · HIZLI · TARAFSIZ</small>
+                    </div>
+                </a>
+
+                <div class="d-flex align-items-center gap-2 d-lg-none">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-circle hp-theme-toggle"
+                            style="width:36px;height:36px;" title="Tema Değiştir">
+                        <i class="bi bi-moon-stars hp-theme-icon"></i>
+                    </button>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#hpMainNav"
+                            aria-controls="hpMainNav" aria-expanded="false" aria-label="Menüyü Aç">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                </div>
+
+                <div class="collapse navbar-collapse" id="hpMainNav">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1 mt-2 mt-lg-0">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a asp-controller="Home" asp-action="Index"
+                               class="nav-link hp-nav-cat @(currentController == "Home" && currentAction == "Index" ? "active" : "")">
+                                Ana Sayfa
+                            </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                        @foreach (var cat in activeCategories.Take(6))
+                        {
+                            var isActiveCat = currentController == "Home" && currentAction == "Category" && activeCatId == cat.Id.ToString();
+                            <li class="nav-item">
+                                <a asp-controller="Home" asp-action="Category" asp-route-id="@cat.Id"
+                                   class="nav-link hp-nav-cat @(isActiveCat ? "active" : "")">
+                                    @cat.Name
+                                </a>
+                            </li>
+                        }
                     </ul>
+
+                    <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2 mt-2 mt-lg-0">
+                        <form asp-controller="Home" asp-action="Search" method="get" class="d-flex" role="search">
+                            <div class="input-group input-group-sm">
+                                <input type="search" name="q" value="@currentSearch" class="form-control"
+                                       placeholder="Haber ara..." aria-label="Haber ara" style="min-width:170px;" />
+                                <button class="btn btn-outline-danger" type="submit" title="Ara">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                        </form>
+
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-circle d-none d-lg-inline-flex align-items-center justify-content-center hp-theme-toggle"
+                                style="width:34px;height:34px;" title="Tema Değiştir">
+                            <i class="bi bi-moon-stars hp-theme-icon"></i>
+                        </button>
+
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <div class="dropdown">
+                                <button type="button" class="btn btn-light border btn-sm rounded-pill d-flex align-items-center gap-2 py-1 px-2"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    @if (!string.IsNullOrWhiteSpace(currentUser?.ProfileImageUrl))
+                                    {
+                                        <img src="@currentUser.ProfileImageUrl" alt="@displayName" class="hp-user-avatar" />
+                                    }
+                                    else
+                                    {
+                                        <span class="hp-user-avatar">@userInitial</span>
+                                    }
+                                    <span class="fw-semibold small pe-1 text-truncate" style="max-width:120px;">@displayName</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">
+                                    @if (isStaff)
+                                    {
+                                        <li>
+                                            <a asp-controller="Admin" asp-action="Index" class="dropdown-item fw-semibold text-danger">
+                                                <i class="bi bi-speedometer2 me-2"></i>Yönetim Paneli
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider" /></li>
+                                    }
+                                    <li>
+                                        <a asp-controller="Account" asp-action="Profile" class="dropdown-item">
+                                            <i class="bi bi-person me-2"></i>Profilim & Kaydedilenler
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a asp-controller="Account" asp-action="ChangePassword" class="dropdown-item">
+                                            <i class="bi bi-key me-2"></i>Şifre Değiştir
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                            <button type="submit" class="dropdown-item text-danger">
+                                                <i class="bi bi-box-arrow-right me-2"></i>Çıkış Yap
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex gap-2">
+                                <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary btn-sm fw-semibold">
+                                    Giriş Yap
+                                </a>
+                                <a asp-controller="Account" asp-action="Register" class="btn btn-danger btn-sm fw-semibold">
+                                    Üye Ol
+                                </a>
+                            </div>
+                        }
+                    </div>
                 </div>
             </div>
         </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
 
-    <footer class="border-top footer text-muted">
+        <!-- Canlı SignalR Son Dakika Bandı (Varsayılan gizli, yayın gelince açılır) -->
+        <div id="liveBreakingBanner" class="hp-live-banner py-2 d-none">
+            <div class="container d-flex align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-2 overflow-hidden">
+                    <span class="badge bg-white text-danger fw-bold text-uppercase flex-shrink-0">
+                        <i class="bi bi-lightning-charge-fill me-1"></i>Canlı Son Dakika
+                    </span>
+                    <span id="liveBreakingTime" class="small text-white-50 flex-shrink-0"></span>
+                    <a id="liveBreakingLink" href="#" class="text-white fw-semibold text-decoration-none text-truncate"></a>
+                </div>
+                <button type="button" id="liveBreakingClose" class="btn-close btn-close-white btn-sm flex-shrink-0" aria-label="Kapat"></button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow-1 py-4">
         <div class="container">
-            &copy; 2026 - HaberPortali - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 d-flex align-items-center gap-2 mb-4" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <div>@TempData["Success"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 d-flex align-items-center gap-2 mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                    <div>@TempData["Error"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="hp-footer pt-5 pb-4 mt-4">
+        <div class="container">
+            <div class="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
+                <div class="col-lg-4">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="hp-brand-badge">HP</span>
+                        <span class="fs-5 fw-bold text-white">Haber Portalı</span>
+                    </div>
+                    <p class="small mb-3">
+                        Güncel gelişmeler, teknoloji, ekonomi, spor ve kültür sanat dünyasından güvenilir haberler. ASP.NET Core MVC, Identity ve SignalR ile geliştirilmiştir.
+                    </p>
+                </div>
+                <div class="col-6 col-lg-4">
+                    <h6 class="text-white fw-bold mb-3">Kategoriler</h6>
+                    <div class="row g-2 small">
+                        @foreach (var cat in activeCategories)
+                        {
+                            <div class="col-6">
+                                <a asp-controller="Home" asp-action="Category" asp-route-id="@cat.Id">@cat.Name</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-lg-4">
+                    <h6 class="text-white fw-bold mb-3">Hızlı Erişim</h6>
+                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <li><a asp-controller="Home" asp-action="Index">Ana Sayfa</a></li>
+                        <li><a asp-controller="Home" asp-action="Search">Tüm Haberler</a></li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li><a asp-controller="Account" asp-action="Profile">Profilim & Kaydedilenler</a></li>
+                        }
+                        else
+                        {
+                            <li><a asp-controller="Account" asp-action="Login">Giriş Yap</a></li>
+                            <li><a asp-controller="Account" asp-action="Register">Üye Ol</a></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+            <div class="pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                <span>© @DateTime.Now.Year Haber Portalı. Tüm hakları saklıdır.</span>
+                <span>Bootstrap 5.3 · EF Core Code-First · SignalR</span>
+            </div>
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <div id="liveToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script>
+        window.hpCsrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        window.hpPost = async function (url, dataObj) {
+            const body = new URLSearchParams(dataObj || {});
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'RequestVerificationToken': window.hpCsrfToken
+                },
+                body: body.toString()
+            });
+            if (!res.ok) throw new Error('İstek başarısız (' + res.status + ')');
+            return await res.json();
+        };
+
+        window.hpEscapeHtml = function (str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
+        window.hpShowToast = function (title, message, variant) {
+            const container = document.getElementById('liveToastContainer');
+            if (!container) return;
+            const bgClass = variant === 'danger' ? 'text-bg-danger'
+                : variant === 'success' ? 'text-bg-success'
+                : 'text-bg-primary';
+            const el = document.createElement('div');
+            el.className = 'toast align-items-center border-0 shadow ' + bgClass;
+            el.setAttribute('role', 'alert');
+            el.innerHTML =
+                '<div class="d-flex">' +
+                    '<div class="toast-body">' +
+                        '<strong class="d-block small">' + window.hpEscapeHtml(title) + '</strong>' +
+                        '<span>' + window.hpEscapeHtml(message) + '</span>' +
+                    '</div>' +
+                    '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>' +
+                '</div>';
+            container.appendChild(el);
+            const toast = new bootstrap.Toast(el, { delay: 5000 });
+            el.addEventListener('hidden.bs.toast', () => el.remove());
+            toast.show();
+        };
+
+        // Dark / Light mod senkronizasyonu
+        (function () {
+            function syncIcons(theme) {
+                document.querySelectorAll('.hp-theme-icon').forEach(icon => {
+                    icon.className = theme === 'dark'
+                        ? 'bi bi-sun-fill text-warning hp-theme-icon'
+                        : 'bi bi-moon-stars hp-theme-icon';
+                });
+            }
+            syncIcons(document.documentElement.getAttribute('data-bs-theme') || 'light');
+            document.querySelectorAll('.hp-theme-toggle').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+                    const next = current === 'dark' ? 'light' : 'dark';
+                    document.documentElement.setAttribute('data-bs-theme', next);
+                    localStorage.setItem('hp_theme', next);
+                    syncIcons(next);
+                });
+            });
+        })();
+
+        // SignalR canlı bağlantı (Anlık okuyucu + Son Dakika bandı)
+        (function () {
+            const banner = document.getElementById('liveBreakingBanner');
+            const bannerLink = document.getElementById('liveBreakingLink');
+            const bannerTime = document.getElementById('liveBreakingTime');
+            const closeBtn = document.getElementById('liveBreakingClose');
+
+            closeBtn?.addEventListener('click', () => banner?.classList.add('d-none'));
+
+            if (typeof signalR === 'undefined') return;
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl('/newsHub')
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on('ReceiveOnlineCount', (count) => {
+                const el = document.getElementById('publicOnlineCount');
+                if (el) el.textContent = count;
+            });
+
+            connection.on('ReceiveBreakingNews', (data) => {
+                if (banner && bannerLink) {
+                    bannerLink.textContent = data.title || '';
+                    bannerLink.href = data.newsId ? ('/Home/Detail/' + data.newsId) : '#';
+                    if (bannerTime) bannerTime.textContent = data.sentAt ? ('[' + data.sentAt + ']') : '';
+                    banner.classList.remove('d-none');
+                }
+                window.hpShowToast('Canlı Son Dakika', data.title || '', 'danger');
+            });
+
+            connection.start().catch(() => { });
+        })();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

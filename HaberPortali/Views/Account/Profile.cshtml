@@ -1,0 +1,182 @@
+﻿@using System.Globalization
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Profilim";
+    Layout = "_Layout";
+    var initial = !string.IsNullOrWhiteSpace(Model.FullName)
+        ? Model.FullName.Substring(0, 1).ToUpper(new CultureInfo("tr-TR"))
+        : "Ü";
+}
+
+<div class="row g-4">
+    <!-- Sol: Profil Formu -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    @if (!string.IsNullOrWhiteSpace(Model.ProfileImageUrl))
+                    {
+                        <img id="profilePreview" src="@Model.ProfileImageUrl" alt="@Model.FullName"
+                             class="rounded-circle object-fit-cover border" style="width:76px;height:76px;" />
+                    }
+                    else
+                    {
+                        <div id="profilePreviewInitial" class="rounded-circle text-white fw-bold fs-2 d-flex align-items-center justify-content-center"
+                             style="width:76px;height:76px;background:linear-gradient(135deg,#dc2626,#991b1b);">
+                            @initial
+                        </div>
+                        <img id="profilePreview" src="" alt="@Model.FullName"
+                             class="rounded-circle object-fit-cover border d-none" style="width:76px;height:76px;" />
+                    }
+                    <div>
+                        <h1 class="h5 fw-bold mb-1">@Model.FullName</h1>
+                        <div class="small text-muted mb-1">@Model.Email</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            @foreach (var role in Model.Roles)
+                            {
+                                var rClass = role == "Admin" ? "bg-danger" : role == "Editor" ? "bg-primary" : "bg-secondary";
+                                <span class="badge @rClass">@role</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <form asp-controller="Account" asp-action="Profile" method="post" enctype="multipart/form-data">
+                    <input type="hidden" asp-for="Email" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label small fw-semibold"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Bio" class="form-label small fw-semibold"></label>
+                        <textarea asp-for="Bio" class="form-control" rows="3" placeholder="Kendiniz hakkında kısa bir bilgi..."></textarea>
+                        <span asp-validation-for="Bio" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="ProfileImageFile" class="form-label small fw-semibold"></label>
+                        <input asp-for="ProfileImageFile" id="profileImageInput" type="file"
+                               class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" />
+                        <div class="form-text">JPG, PNG veya WEBP (en fazla 3 MB).</div>
+                        <span asp-validation-for="ProfileImageFile" class="text-danger small"></span>
+                    </div>
+
+                    <div class="small text-muted mb-3">
+                        <i class="bi bi-calendar-check me-1"></i>Üyelik tarihi: @Model.CreatedAt.ToString("dd.MM.yyyy")
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary fw-semibold px-4">
+                            <i class="bi bi-save me-1"></i>Profili Güncelle
+                        </button>
+                        <a asp-controller="Account" asp-action="ChangePassword" class="btn btn-outline-secondary">
+                            <i class="bi bi-key me-1"></i>Şifre Değiştir
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Kaydedilen Haberler -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-bookmark-fill text-primary me-1"></i>Kaydedilen Haberler (<span id="bookmarkCount">@Model.Bookmarks.Count</span>)
+                </h2>
+            </div>
+            <div class="card-body p-3">
+                @if (Model.Bookmarks.Count == 0)
+                {
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-bookmark fs-1 d-block opacity-50 mb-2"></i>
+                        Henüz kaydettiğiniz haber yok. Haber detay sayfalarındaki <strong>"Daha Sonra Oku"</strong> butonunu kullanabilirsiniz.
+                    </div>
+                }
+                else
+                {
+                    <div id="bookmarksContainer" class="d-flex flex-column gap-3">
+                        @foreach (var bm in Model.Bookmarks)
+                        {
+                            if (bm.News == null) { continue; }
+                            <div class="card border rounded-3 overflow-hidden bookmark-item">
+                                <div class="row g-0 align-items-center">
+                                    <div class="col-sm-4">
+                                        <a asp-controller="Home" asp-action="Detail" asp-route-id="@bm.NewsId">
+                                            <img src="@(bm.News.ImageUrl ?? "/images/news/haber-1.svg")" alt="@bm.News.Title"
+                                                 class="img-fluid w-100 object-fit-cover" style="height:110px;" />
+                                        </a>
+                                    </div>
+                                    <div class="col-sm-8">
+                                        <div class="card-body py-2 px-3">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                <span class="badge @(bm.News.Category?.ColorClass ?? "bg-secondary")" style="font-size:0.65rem;">
+                                                    @(bm.News.Category?.Name ?? "-")
+                                                </span>
+                                                <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none remove-bookmark-btn"
+                                                        data-news-id="@bm.NewsId" title="Listeden Kaldır">
+                                                    <i class="bi bi-x-circle me-1"></i>Kaldır
+                                                </button>
+                                            </div>
+                                            <h3 class="h6 fw-bold mb-1">
+                                                <a asp-controller="Home" asp-action="Detail" asp-route-id="@bm.NewsId"
+                                                   class="text-body text-decoration-none hp-line-clamp-2">@bm.News.Title</a>
+                                            </h3>
+                                            <small class="text-muted">Kaydedildi: @bm.CreatedAt.ToString("dd.MM.yyyy HH:mm")</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('profileImageInput')?.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = document.getElementById('profilePreview');
+                img.src = e.target.result;
+                img.classList.remove('d-none');
+                document.getElementById('profilePreviewInitial')?.classList.add('d-none');
+            };
+            reader.readAsDataURL(file);
+        });
+
+        document.querySelectorAll('.remove-bookmark-btn').forEach(btn => {
+            btn.addEventListener('click', async function () {
+                const card = this.closest('.bookmark-item');
+                this.disabled = true;
+                try {
+                    const data = await window.hpPost('@Url.Action("ToggleBookmark", "Home")', { newsId: this.dataset.newsId });
+                    if (data.success) {
+                        card.remove();
+                        const countEl = document.getElementById('bookmarkCount');
+                        const next = Math.max(0, parseInt(countEl.textContent || '0', 10) - 1);
+                        countEl.textContent = next;
+                        window.hpShowToast('Kaldırıldı', 'Haber kaydedilenler listenizden çıkarıldı.', 'success');
+                        if (next === 0) {
+                            document.getElementById('bookmarksContainer').innerHTML =
+                                '<div class="text-center text-muted py-5">Kaydedilen haber listeniz boş.</div>';
+                        }
+                    }
+                } catch (err) {
+                    this.disabled = false;
+                    window.hpShowToast('Hata', err.message, 'danger');
+                }
+            });
+        });
+    </script>
+}

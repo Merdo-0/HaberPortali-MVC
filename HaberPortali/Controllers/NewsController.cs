@@ -1,203 +1,323 @@
-﻿using HaberPortali.Models.Entities;
+﻿using AutoMapper;
+using HaberPortali.Hubs;
+using HaberPortali.Models.Entities;
 using HaberPortali.Models.ViewModels;
 using HaberPortali.Repositories;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using System.Security.Claims;
+using Microsoft.AspNetCore.SignalR;
 
 namespace HaberPortali.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Admin,Editor")]
     public class NewsController : Controller
     {
-        private readonly IRepository<News> _newsRepository;
-        private readonly IRepository<Category> _categoryRepository;
+        private readonly NewsRepository _newsRepository;
+        private readonly CategoryRepository _categoryRepository;
+        private readonly IMapper _mapper;
+        private readonly UserManager<AppUser> _userManager;
         private readonly IWebHostEnvironment _env;
+        private readonly IHubContext<NewsHub> _hubContext;
 
         public NewsController(
-            IRepository<News> newsRepository,
-            IRepository<Category> categoryRepository,
-            IWebHostEnvironment env)
+            NewsRepository newsRepository,
+            CategoryRepository categoryRepository,
+            IMapper mapper,
+            UserManager<AppUser> userManager,
+            IWebHostEnvironment env,
+            IHubContext<NewsHub> hubContext)
         {
             _newsRepository = newsRepository;
             _categoryRepository = categoryRepository;
+            _mapper = mapper;
+            _userManager = userManager;
             _env = env;
+            _hubContext = hubContext;
         }
 
-        // 1. Haberleri Kategori ve Editör bilgisiyle birlikte listele
-        public IActionResult Index()
+        public async Task<IActionResult> Index(int? categoryId, string? status, string? search)
         {
-            var newsList = _newsRepository.GetAll(n => n.Category, n => n.User)
-                                          .OrderByDescending(n => n.CreatedDate)
-                                          .ToList();
-            return View(newsList);
-        }
+            var list = await _newsRepository.GetAllWithDetailsAsync();
 
-        // 2. Yeni Haber Ekleme Sayfası (Formu Gösterir)
-        [HttpGet]
-        public IActionResult Create()
-        {
-            var viewModel = new NewsViewModel
+            if (categoryId.HasValue)
+                list = list.Where(n => n.CategoryId == categoryId.Value).ToList();
+
+            if (!string.IsNullOrWhiteSpace(status))
             {
-                Categories = GetCategorySelectList()
-            };
-            return View(viewModel);
+                list = status switch
+                {
+                    "published" => list.Where(n => n.IsPublished).ToList(),
+                    "draft" => list.Where(n => !n.IsPublished).ToList(),
+                    "featured" => list.Where(n => n.IsFeatured).ToList(),
+                    "breaking" => list.Where(n => n.IsBreaking).ToList(),
+                    _ => list
+                };
+            }
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+                list = list.Where(n =>
+                    n.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    n.Summary.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+
+            ViewBag.Categories = await _categoryRepository.GetAllWithNewsCountAsync();
+            ViewBag.SelectedCategory = categoryId;
+            ViewBag.SelectedStatus = status;
+            ViewBag.Search = search;
+
+            var model = _mapper.Map<List<NewsViewModel>>(list);
+            return View(model);
         }
 
-        // 3. Yeni Haber Kaydetme İşlemi
+        [HttpGet]
+        public async Task<IActionResult> Create()
+        {
+            var model = new NewsViewModel
+            {
+                IsPublished = true,
+                Categories = await GetCategorySelectListAsync()
+            };
+            return View(model);
+        }
+
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(NewsViewModel model)
         {
             if (!ModelState.IsValid)
             {
-                model.Categories = GetCategorySelectList();
+                model.Categories = await GetCategorySelectListAsync(model.CategoryId);
                 return View(model);
             }
 
-            // Giriş yapmış yöneticinin ID'sini Cookie (Claim) içinden oku
-            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            int currentUserId = int.TryParse(userIdClaim, out int parsedId) ? parsedId : 1;
+            var news = _mapper.Map<News>(model);
+            news.UserId = _userManager.GetUserId(User)!;
+            news.CreatedAt = DateTime.Now;
 
-            // Resim yüklendiyse sunucuya kaydet
-            string? savedImagePath = await SaveImageAsync(model.ImageFile);
-
-            var news = new News
+            if (model.ImageFile != null && model.ImageFile.Length > 0)
             {
-                Title = model.Title,
-                Summary = model.Summary,
-                Content = model.Content,
-                CategoryId = model.CategoryId,
-                IsPublished = model.IsPublished,
-                ImageUrl = savedImagePath,
-                CreatedDate = DateTime.Now,
-                UserId = currentUserId
-            };
+                var (url, error) = await SaveImageAsync(model.ImageFile);
+                if (error != null)
+                {
+                    ModelState.AddModelError(nameof(model.ImageFile), error);
+                    model.Categories = await GetCategorySelectListAsync(model.CategoryId);
+                    return View(model);
+                }
+                news.ImageUrl = url;
+            }
+            else
+            {
+                news.ImageUrl = "/images/news/haber-1.svg";
+            }
 
-            _newsRepository.Add(news);
-            _newsRepository.Save();
+            await _newsRepository.AddAsync(news);
+            await _newsRepository.SaveChangesAsync();
 
-            TempData["Success"] = "Haber başarıyla eklendi.";
-            return RedirectToAction("Index");
+            // Admin paneline anlık SignalR bildirimi
+            await _hubContext.Clients.Group("Admins").SendAsync("ReceiveNotification", new
+            {
+                message = $"Yeni haber eklendi: {news.Title}",
+                type = "news",
+                time = DateTime.Now.ToString("HH:mm")
+            });
+
+            // Hem yayında hem son dakika işaretlendiyse ziyaretçilere anlık bant gönder
+            if (news.IsPublished && news.IsBreaking)
+            {
+                await _hubContext.Clients.All.SendAsync("ReceiveBreakingNews", new
+                {
+                    title = news.Title,
+                    newsId = news.Id,
+                    sentAt = DateTime.Now.ToString("HH:mm")
+                });
+            }
+
+            TempData["Success"] = "Haber başarıyla kaydedildi.";
+            return RedirectToAction(nameof(Index));
         }
 
-        // 4. Haber Düzenleme Sayfası
         [HttpGet]
-        public IActionResult Edit(int id)
+        public async Task<IActionResult> Edit(int id)
         {
-            var news = _newsRepository.GetById(id);
-            if (news == null) return NotFound();
+            var news = await _newsRepository.GetByIdAsync(id);
+            if (news == null)
+                return NotFound();
 
-            var viewModel = new NewsViewModel
-            {
-                Id = news.Id,
-                Title = news.Title,
-                Summary = news.Summary,
-                Content = news.Content,
-                CategoryId = news.CategoryId,
-                IsPublished = news.IsPublished,
-                ExistingImageUrl = news.ImageUrl,
-                Categories = GetCategorySelectList()
-            };
-
-            return View(viewModel);
+            var model = _mapper.Map<NewsViewModel>(news);
+            model.Categories = await GetCategorySelectListAsync(news.CategoryId);
+            return View(model);
         }
 
-        // 5. Haber Güncelleme İşlemi
         [HttpPost]
-        public async Task<IActionResult> Edit(NewsViewModel model)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, NewsViewModel model)
         {
+            if (id != model.Id)
+                return BadRequest();
+
             if (!ModelState.IsValid)
             {
-                model.Categories = GetCategorySelectList();
+                model.Categories = await GetCategorySelectListAsync(model.CategoryId);
                 return View(model);
             }
 
-            var news = _newsRepository.GetById(model.Id);
-            if (news == null) return NotFound();
+            var existing = await _newsRepository.GetByIdAsync(id);
+            if (existing == null)
+                return NotFound();
 
-            news.Title = model.Title;
-            news.Summary = model.Summary;
-            news.Content = model.Content;
-            news.CategoryId = model.CategoryId;
-            news.IsPublished = model.IsPublished;
+            _mapper.Map(model, existing);
+            existing.UpdatedAt = DateTime.Now;
 
-            // Yeni bir resim seçildiyse eskisinin yerine yenisini kaydet
-            if (model.ImageFile != null)
+            if (model.ImageFile != null && model.ImageFile.Length > 0)
             {
-                news.ImageUrl = await SaveImageAsync(model.ImageFile);
+                var (url, error) = await SaveImageAsync(model.ImageFile);
+                if (error != null)
+                {
+                    ModelState.AddModelError(nameof(model.ImageFile), error);
+                    model.ImageUrl = existing.ImageUrl;
+                    model.Categories = await GetCategorySelectListAsync(model.CategoryId);
+                    return View(model);
+                }
+
+                DeleteOldImage(existing.ImageUrl);
+                existing.ImageUrl = url;
             }
 
-            _newsRepository.Update(news);
-            _newsRepository.Save();
+            _newsRepository.Update(existing);
+            await _newsRepository.SaveChangesAsync();
 
             TempData["Success"] = "Haber başarıyla güncellendi.";
-            return RedirectToAction("Index");
+            return RedirectToAction(nameof(Index));
         }
 
-        // 6. Haber Silme İşlemi
-        public IActionResult Delete(int id)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id)
         {
-            var news = _newsRepository.GetById(id);
-            if (news == null) return NotFound();
+            var news = await _newsRepository.GetByIdAsync(id);
+            if (news == null)
+                return NotFound();
 
+            DeleteOldImage(news.ImageUrl);
             _newsRepository.Delete(news);
-            _newsRepository.Save();
+            await _newsRepository.SaveChangesAsync();
 
             TempData["Success"] = "Haber silindi.";
-            return RedirectToAction("Index");
+            return RedirectToAction(nameof(Index));
         }
 
-        // 7. AJAX METODU: Sayfa yenilenmeden haberin Yayın/Taslak durumunu değiştirir
+        // AJAX: Yayın durumu değiştir
         [HttpPost]
-        public IActionResult TogglePublish(int id)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> TogglePublish(int id)
         {
-            var news = _newsRepository.GetById(id);
+            var news = await _newsRepository.GetByIdAsync(id);
             if (news == null)
-            {
                 return Json(new { success = false, message = "Haber bulunamadı." });
-            }
 
             news.IsPublished = !news.IsPublished;
+            news.UpdatedAt = DateTime.Now;
             _newsRepository.Update(news);
-            _newsRepository.Save();
+            await _newsRepository.SaveChangesAsync();
 
             return Json(new { success = true, isPublished = news.IsPublished });
         }
 
-        // Yardımcı Metot 1: Aktif kategorileri Dropdown listesine çevirir
-        private List<SelectListItem> GetCategorySelectList()
+        // AJAX: Manşet durumu değiştir
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleFeatured(int id)
         {
-            return _categoryRepository.GetAll()
-                .Where(c => c.IsActive)
-                .Select(c => new SelectListItem
-                {
-                    Value = c.Id.ToString(),
-                    Text = c.Name
-                }).ToList();
+            var news = await _newsRepository.GetByIdAsync(id);
+            if (news == null)
+                return Json(new { success = false, message = "Haber bulunamadı." });
+
+            news.IsFeatured = !news.IsFeatured;
+            news.UpdatedAt = DateTime.Now;
+            _newsRepository.Update(news);
+            await _newsRepository.SaveChangesAsync();
+
+            return Json(new { success = true, isFeatured = news.IsFeatured });
         }
 
-        // Yardımcı Metot 2: Görseli wwwroot/uploads/news klasörüne benzersiz isimle kaydeder
-        private async Task<string?> SaveImageAsync(IFormFile? file)
+        // AJAX: Son dakika durumu değiştir (+ canlı SignalR yayını)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleBreaking(int id)
         {
-            if (file == null || file.Length == 0) return null;
+            var news = await _newsRepository.GetByIdAsync(id);
+            if (news == null)
+                return Json(new { success = false, message = "Haber bulunamadı." });
 
-            string uploadFolder = Path.Combine(_env.WebRootPath, "uploads", "news");
-            if (!Directory.Exists(uploadFolder))
+            news.IsBreaking = !news.IsBreaking;
+            news.UpdatedAt = DateTime.Now;
+            _newsRepository.Update(news);
+            await _newsRepository.SaveChangesAsync();
+
+            if (news.IsBreaking && news.IsPublished)
             {
-                Directory.CreateDirectory(uploadFolder);
+                await _hubContext.Clients.All.SendAsync("ReceiveBreakingNews", new
+                {
+                    title = news.Title,
+                    newsId = news.Id,
+                    sentAt = DateTime.Now.ToString("HH:mm")
+                });
             }
 
-            string extension = Path.GetExtension(file.FileName);
-            string uniqueFileName = $"{Guid.NewGuid()}{extension}";
-            string filePath = Path.Combine(uploadFolder, uniqueFileName);
+            return Json(new { success = true, isBreaking = news.IsBreaking });
+        }
 
-            using (var fileStream = new FileStream(filePath, FileMode.Create))
+        private async Task<List<SelectListItem>> GetCategorySelectListAsync(int? selectedId = null)
+        {
+            var categories = await _categoryRepository.GetActiveOrderedAsync();
+            return categories.Select(c => new SelectListItem
             {
-                await file.CopyToAsync(fileStream);
+                Value = c.Id.ToString(),
+                Text = c.Name,
+                Selected = selectedId.HasValue && c.Id == selectedId.Value
+            }).ToList();
+        }
+
+        private async Task<(string? Url, string? Error)> SaveImageAsync(IFormFile file)
+        {
+            var allowed = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+
+            if (!allowed.Contains(extension))
+                return (null, "Sadece JPG, PNG veya WEBP formatında görsel yükleyebilirsiniz.");
+
+            if (file.Length > 5 * 1024 * 1024)
+                return (null, "Görsel boyutu en fazla 5 MB olabilir.");
+
+            var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+            var uploadFolder = Path.Combine(webRoot, "uploads", "news");
+            Directory.CreateDirectory(uploadFolder);
+
+            var uniqueFileName = $"{Guid.NewGuid()}{extension}";
+            var filePath = Path.Combine(uploadFolder, uniqueFileName);
+
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(stream);
             }
 
-            return $"/uploads/news/{uniqueFileName}";
+            return ($"/uploads/news/{uniqueFileName}", null);
+        }
+
+        private void DeleteOldImage(string? imageUrl)
+        {
+            // Sadece kullanıcının yüklediği dosyaları sil; Seed SVG kapaklara dokunma
+            if (string.IsNullOrWhiteSpace(imageUrl) || !imageUrl.StartsWith("/uploads/news/", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+            var fullPath = Path.Combine(webRoot, imageUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            if (System.IO.File.Exists(fullPath))
+                System.IO.File.Delete(fullPath);
         }
     }
 }
